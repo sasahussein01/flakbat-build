@@ -9,7 +9,7 @@ env:
   ANDROID_NDK_VERSION: 29.0.14206865
   ANDROID_CMAKE_VERSION: 4.0.3
 permissions:
-  contents: read
+  contents: write
 jobs:
   apk:
     runs-on: ubuntu-24.04
@@ -70,6 +70,19 @@ jobs:
           set -euo pipefail
           mkdir -p build/reports/flakbat
           bash ./gradlew :TMessagesProj:assembleFullArm64Debug --console=plain --no-daemon --max-workers=2 '-Dorg.gradle.jvmargs=-Xmx5g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8' 2>&1 | tee build/reports/flakbat/assemble.log
+
+      - name: Publish direct APK for in-app updates
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          APK=$(find TMessagesProj/build/outputs/apk -name '*.apk' | head -1)
+          cp "$APK" flakbat.apk
+          sha256sum flakbat.apk
+          ls -l flakbat.apk
+          gh release view latest --repo sasahussein01/flakbat-build >/dev/null 2>&1 || \
+            gh release create latest --repo sasahussein01/flakbat-build --title "FLAKBAT latest" --notes "Direct APK for in-app updates"
+          gh release upload latest flakbat.apk --repo sasahussein01/flakbat-build --clobber
       - uses: actions/upload-artifact@v4
         with:
           name: FLAKBAT-arm64-${{ github.sha }}
